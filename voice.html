@@ -26,6 +26,7 @@ let hostOrigin = '', transferred = false, sending = false;
 const Engine = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recognition = null, stopping = false, stopTimer, ackTimer;
 function allowedOrigin(origin) {
+  if (origin === window.location.origin) return true;
   return origin === 'https://jahanbakhshi.hooshteb.ir' ||
     origin === 'http://192.168.20.80:9857' ||
     origin === 'https://192.168.20.80:9857' ||

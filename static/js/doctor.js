@@ -17,9 +17,110 @@ const medLabels = {
   frequency: 'دفعات مصرف',
   notes: 'توضیحات'
 };
-function loginDoctor(){work(async()=>{const result=await rpc('doctorLogin',{nationalId:byId('doctorNationalId').value,password:byId('password').value});token=result.token;byId('password').value='';byId('login').hidden=true;byId('app').hidden=false;await search();});}
-async function search(){const list=await rpc('searchPatients',{query:byId('query').value});byId('patients').replaceChildren();if(!list.length)byId('patients').append(el('p','بیماری یافت نشد.'));list.forEach(p=>{const b=el('button',(p.name||'بدون نام')+' · '+p.nationalId,'sessionButton');b.append(el('small',date(p.lastAt)+' · '+p.count+' شرح حال · '+p.pending+' در انتظار'));b.onclick=()=>work(async()=>{if(session&&!confirm('فرم باز کنار گذاشته شود؟'))return;cancelEdit();patient=p.nationalId;await loadPatient();});byId('patients').append(b);});}
+let selectedDay = '';
+let dayRows = [];
+let availableDays = [];
 
+function todayKey() {
+  return doctorDayKey(new Date().toISOString());
+}
+
+function clearPatient() {
+  cancelEdit();
+  patient = '';
+  byId('timeline').replaceChildren();
+  byId('patientTitle').textContent = 'بیمار را انتخاب کنید';
+}
+
+function loginDoctor() {
+  work(async () => {
+    const result = await rpc('doctorLogin', {
+      nationalId: byId('doctorNationalId').value, password: byId('password').value
+    });
+    token = result.token;
+    byId('password').value = '';
+    selectedDay = todayKey();
+    byId('query').value = '';
+    dayRows = [];
+    clearPatient();
+    renderDays();
+    renderPatients();
+    byId('login').hidden = true;
+    byId('app').hidden = false;
+    await search();
+  });
+}
+
+async function search() {
+  const rows = await rpc('searchPatients', {visitDayIndex: true});
+  if (!Array.isArray(rows) || rows.some(row => !('day' in row))) {
+    throw new Error('نسخه سرویس فیلتر روز هنوز روی سرور نصب نشده است.');
+  }
+  dayRows = rows.map(row => ({...row, day: doctorDayKey(row.day)})).filter(row => row.day);
+  renderDays();
+  renderPatients();
+}
+
+function renderDays() {
+  const today = todayKey();
+  availableDays = [...new Set([today, ...dayRows.map(row => row.day)])].sort().reverse();
+  if (!availableDays.includes(selectedDay)) {
+    selectedDay = today;
+    clearPatient();
+  }
+  const select = byId('visitDay');
+  select.replaceChildren(...availableDays.map(day => new Option(
+    day === today ? 'امروز · ' + day : day, day
+  )));
+  select.value = selectedDay;
+  const index = availableDays.indexOf(selectedDay);
+  byId('olderDay').hidden = index === availableDays.length - 1;
+  byId('newerDay').hidden = index === 0;
+}
+
+function changeDay(day) {
+  byId('visitDay').value = selectedDay;
+  if (busy || !day || day === selectedDay) return;
+  if (session && !confirm('فرم باز کنار گذاشته شود؟')) return;
+  selectedDay = day;
+  clearPatient();
+  renderDays();
+  renderPatients();
+}
+
+byId('visitDay').onchange = e => changeDay(e.target.value);
+byId('todayDay').onclick = () => changeDay(todayKey());
+byId('olderDay').onclick = () => changeDay(availableDays[availableDays.indexOf(selectedDay) + 1]);
+byId('newerDay').onclick = () => changeDay(availableDays[availableDays.indexOf(selectedDay) - 1]);
+
+function renderPatients() {
+  const query = latinDigits(byId('query').value).toLowerCase();
+  const grouped = new Map();
+  for (const row of dayRows) {
+    if (row.day !== selectedDay) continue;
+    const id = String(row.nationalId);
+    if (!grouped.has(id)) grouped.set(id, {id, name: '', visits: 0, pending: 0});
+    const item = grouped.get(id);
+    if (row.name) item.name = row.name;
+    if (row.kind === 'visit') item.visits++;
+    else item.pending++;
+  }
+  const box = byId('patients');
+  box.replaceChildren();
+  for (const item of grouped.values()) {
+    if (!latinDigits(item.name + ' ' + item.id).toLowerCase().includes(query)) continue;
+    const button = el('button', (item.name || 'بدون نام') + ' · ' + item.id, 'sessionButton');
+    button.append(el('small', item.visits + ' ویزیت · ' + item.pending + ' در انتظار'));
+    button.onclick = () => work(async () => {
+      if (session && !confirm('فرم باز کنار گذاشته شود؟')) return;
+      clearPatient();
+      patient = item.id;
+      await loadPatient();
+    });
+    box.append(button);
+  }
+  if (!box.childElementCount) box.append(el('p', 'برای این روز و جست‌وجو موردی یافت نشد.'));
+}
 
 function latinDigits(value){return String(value||'').trim().replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c));}
 function doctorDayKey(value){
@@ -42,12 +143,15 @@ async function loadPatient(){
   function group(day){day=day||'تاریخ نامشخص';if(!groups.has(day))groups.set(day,{histories:[],visits:[],sessions:new Map()});return groups.get(day);}
   list.forEach(data=>{
     const s=data.session;
+    if (s.SessionStatus === 'SUBMITTED' && doctorDayKey(s.CreatedAt) === selectedDay) {
+      group(selectedDay).sessions.set(s.SessionID, s);
+    }
     (data.messages||[]).filter(m=>m.RecordType==='PATIENT_MESSAGE').forEach(m=>{
       const g=group(doctorDayKey(m.CreatedAt||s.CreatedAt));g.histories.push({s,m});g.sessions.set(s.SessionID,s);
     });
     (data.visits||[]).forEach(v=>{const g=group(doctorDayKey(v.VisitDate)||doctorDayKey(v.CreatedAt)||doctorDayKey(s.CreatedAt));g.visits.push({s,v});});
   });
-  const days=[...groups.keys()].sort((a,b)=>a==='تاریخ نامشخص'?1:b==='تاریخ نامشخص'?-1:b.localeCompare(a));
+  const days = groups.has(selectedDay) ? [selectedDay] : [];
   if(!days.length)timeline.append(el('p','هنوز شرح حال یا ویزیتی ثبت نشده است.'));
   days.forEach((day,index)=>{
     const g=groups.get(day),section=el('details',undefined,'daily-section');section.dataset.day=day;section.open=same&&old.has(day)?old.get(day):index===0;
@@ -442,7 +546,7 @@ function finalize() {
   });
 }
 
-let debounce;byId('query').addEventListener('input',()=>{clearTimeout(debounce);debounce=setTimeout(()=>{if(!busy)work(search);},450);});
+byId('query').addEventListener('input', renderPatients);
 
 function requestDoctorAI(sessionId) {
   work(async function () {

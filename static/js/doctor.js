@@ -186,12 +186,28 @@ async function loadPatient(){
         clinicalBox.append(el('p', 'تولیدشده توسط هوش مصنوعی؛ نیازمند بررسی پزشک.', 'muted'));
         card.append(clinicalBox);
       }
-      const aiHeading=el('div',undefined,'ai-actions');aiHeading.append(el('h3','خلاصه ساختاریافته AI'));
       const summary=String(m.AISummary||'').trim();
-      if (!summary || isTemporaryAISummary(summary)) {const button=el('button','دریافت تحلیل AI');button.type='button';button.onclick=()=>requestDoctorAI(s.SessionID);aiHeading.append(button);}
-      card.append(aiHeading);
-      if(summary)card.append(summaryNode(summary));
-      else {const statuses={IDLE:'تحلیل هنوز دریافت نشده است.',PENDING:'تحلیل در انتظار اجراست.',PROCESSING:'پردازش آغاز شده است؛ امکان درخواست مجدد وجود دارد.',ERROR:'پردازش قبلی ناموفق بوده است.'};card.append(el('p',statuses[m.AIStatus]||'تحلیل هنوز دریافت نشده است.','muted'));}
+      if (summary) {
+        const details = el('details', undefined, 'structured-ai-details');
+        details.open = false;
+        details.append(el('summary', 'خلاصه ساختاریافته AI'));
+        const body = el('div', undefined, 'structured-ai-body');
+        body.append(summaryNode(summary));
+        details.append(body);
+        card.append(details);
+      } else {
+        card.append(el('h3', 'خلاصه ساختاریافته AI'));
+        const statuses={IDLE:'تحلیل هنوز دریافت نشده است.',PENDING:'تحلیل در انتظار اجراست.',PROCESSING:'پردازش آغاز شده است؛ امکان درخواست مجدد وجود دارد.',ERROR:'پردازش قبلی ناموفق بوده است.'};
+        card.append(el('p',statuses[m.AIStatus]||'تحلیل هنوز دریافت نشده است.','muted'));
+      }
+      if (!summary || isTemporaryAISummary(summary)) {
+        const aiActions = el('div', undefined, 'ai-actions');
+        const button=el('button','دریافت تحلیل AI');
+        button.type='button';
+        button.onclick=()=>requestDoctorAI(s.SessionID);
+        aiActions.append(button);
+        card.append(aiActions);
+      }
       if (!clinical && summary && !isTemporaryAISummary(summary)) {
         card.append(el('p', 'خلاصه بالینی یک‌پاراگرافی برای این شرح حال ذخیره نشده است.', 'muted'));
       }

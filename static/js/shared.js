@@ -28,7 +28,12 @@ async function rpc(action,args={}){
   try { response=await fetch(`${base.replace(/\/$/,'')}/api`,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify({action,args})}); }
   catch(e){ throw new Error('ارتباط با سرویس برقرار نشد؛ آدرس و HTTPS را بررسی کنید.'); }
   let result; try{result=await response.json();}catch(e){throw new Error('پاسخ سرویس قابل خواندن نیست.');}
-  if(!response.ok||!result.success) throw new Error(result.message||'درخواست ناموفق بود.');
+  if (!response.ok || !result.success) {
+    if (action === 'doctorLogin' && (response.status === 429 || result.code === 'RATE_LIMIT')) {
+      throw new Error('ورود انجام نشد.');
+    }
+    throw new Error(result.message || 'درخواست ناموفق بود.');
+  }
   return result.data;
 }
 

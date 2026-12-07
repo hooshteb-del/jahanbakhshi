@@ -173,6 +173,7 @@ async function loadPatient(){
     g.histories.forEach(({s,m})=>{
       const card=el('section',undefined,'card'),heading=el('div',undefined,'ai-header');
       heading.append(el('h3','شرح حال بیمار'),el('span',date(m.CreatedAt||s.CreatedAt)+' · '+(labels[s.SessionStatus]||s.SessionStatus||''),'muted'));card.append(heading);
+      card.append(el('div',m.MessageText||'','patient-history-text'));
       const clinical = typeof m.AIClinicalSummary === 'string'
         ? m.AIClinicalSummary.trim() : '';
       if (clinical) {
@@ -211,8 +212,6 @@ async function loadPatient(){
       if (!clinical && summary && !isTemporaryAISummary(summary)) {
         card.append(el('p', 'خلاصه بالینی یک‌پاراگرافی برای این شرح حال ذخیره نشده است.', 'muted'));
       }
-      card.append(el('h3', 'متن کامل شرح حال بیمار'));
-      card.append(el('div',m.MessageText||'','patient-history-text'));
       content.append(card);
     });
     g.visits.forEach(({s,v})=>{

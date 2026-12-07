@@ -17,6 +17,8 @@ const medLabels = {
   frequency: 'دفعات مصرف',
   notes: 'توضیحات'
 };
+const ALL_DAYS = 'all';
+let allPatients = [];
 let selectedDay = '';
 let dayRows = [];
 let availableDays = [];
@@ -42,6 +44,7 @@ function loginDoctor() {
     selectedDay = todayKey();
     byId('query').value = '';
     dayRows = [];
+    allPatients = [];
     clearPatient();
     renderDays();
     renderPatients();
@@ -56,6 +59,7 @@ async function search() {
   if (!Array.isArray(rows) || rows.some(row => !('day' in row))) {
     throw new Error('نسخه سرویس فیلتر روز هنوز روی سرور نصب نشده است.');
   }
+  if (selectedDay === ALL_DAYS) allPatients = await rpc('searchPatients', {query: ''});
   dayRows = rows.map(row => ({...row, day: doctorDayKey(row.day)})).filter(row => row.day);
   renderDays();
   renderPatients();
@@ -64,28 +68,31 @@ async function search() {
 function renderDays() {
   const today = todayKey();
   availableDays = [...new Set([today, ...dayRows.map(row => row.day)])].sort().reverse();
-  if (!availableDays.includes(selectedDay)) {
+  if (selectedDay !== ALL_DAYS && !availableDays.includes(selectedDay)) {
     selectedDay = today;
     clearPatient();
   }
   const select = byId('visitDay');
-  select.replaceChildren(...availableDays.map(day => new Option(
+  select.replaceChildren(new Option('همهٔ تاریخ‌ها', ALL_DAYS), ...availableDays.map(day => new Option(
     day === today ? 'امروز · ' + day : day, day
   )));
   select.value = selectedDay;
   const index = availableDays.indexOf(selectedDay);
-  byId('olderDay').hidden = index === availableDays.length - 1;
-  byId('newerDay').hidden = index === 0;
+  byId('olderDay').hidden = index < 0 || index === availableDays.length - 1;
+  byId('newerDay').hidden = index <= 0;
 }
 
 function changeDay(day) {
   byId('visitDay').value = selectedDay;
   if (busy || !day || day === selectedDay) return;
   if (session && !confirm('فرم باز کنار گذاشته شود؟')) return;
-  selectedDay = day;
-  clearPatient();
-  renderDays();
-  renderPatients();
+  work(async () => {
+    if (day === ALL_DAYS) allPatients = await rpc('searchPatients', {query: ''});
+    selectedDay = day;
+    clearPatient();
+    renderDays();
+    renderPatients();
+  });
 }
 
 byId('visitDay').onchange = e => changeDay(e.target.value);
@@ -107,10 +114,14 @@ function renderPatients() {
   }
   const box = byId('patients');
   box.replaceChildren();
-  for (const item of grouped.values()) {
+  const items = selectedDay === ALL_DAYS
+    ? allPatients.map(p => ({id: String(p.nationalId), name: p.name || '', pending: p.pending, count: p.count}))
+    : grouped.values();
+  for (const item of items) {
     if (!latinDigits(item.name + ' ' + item.id).toLowerCase().includes(query)) continue;
     const button = el('button', (item.name || 'بدون نام') + ' · ' + item.id, 'sessionButton');
-    button.append(el('small', item.visits + ' ویزیت · ' + item.pending + ' در انتظار'));
+    const total = selectedDay === ALL_DAYS ? item.count + ' جلسه' : item.visits + ' ویزیت';
+    button.append(el('small', total + ' · ' + item.pending + ' در انتظار'));
     button.onclick = () => work(async () => {
       if (session && !confirm('فرم باز کنار گذاشته شود؟')) return;
       clearPatient();
@@ -119,7 +130,7 @@ function renderPatients() {
     });
     box.append(button);
   }
-  if (!box.childElementCount) box.append(el('p', 'برای این روز و جست‌وجو موردی یافت نشد.'));
+  if (!box.childElementCount) box.append(el('p', 'بیماری با این مشخصات یافت نشد.'));
 }
 
 function latinDigits(value){return String(value||'').trim().replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c));}
@@ -143,15 +154,17 @@ async function loadPatient(){
   function group(day){day=day||'تاریخ نامشخص';if(!groups.has(day))groups.set(day,{histories:[],visits:[],sessions:new Map()});return groups.get(day);}
   list.forEach(data=>{
     const s=data.session;
-    if (s.SessionStatus === 'SUBMITTED' && doctorDayKey(s.CreatedAt) === selectedDay) {
-      group(selectedDay).sessions.set(s.SessionID, s);
+    if (s.SessionStatus === 'SUBMITTED') {
+      group(doctorDayKey(s.CreatedAt)).sessions.set(s.SessionID, s);
     }
     (data.messages||[]).filter(m=>m.RecordType==='PATIENT_MESSAGE').forEach(m=>{
       const g=group(doctorDayKey(m.CreatedAt||s.CreatedAt));g.histories.push({s,m});g.sessions.set(s.SessionID,s);
     });
     (data.visits||[]).forEach(v=>{const g=group(doctorDayKey(v.VisitDate)||doctorDayKey(v.CreatedAt)||doctorDayKey(s.CreatedAt));g.visits.push({s,v});});
   });
-  const days = groups.has(selectedDay) ? [selectedDay] : [];
+  const days = selectedDay === ALL_DAYS
+    ? [...groups.keys()].sort((a, b) => a === b ? 0 : a === 'تاریخ نامشخص' ? 1 : b === 'تاریخ نامشخص' ? -1 : b.localeCompare(a))
+    : [...groups.keys()].filter(day => day === selectedDay);
   if(!days.length)timeline.append(el('p','هنوز شرح حال یا ویزیتی ثبت نشده است.'));
   days.forEach((day,index)=>{
     const g=groups.get(day),section=el('details',undefined,'daily-section');section.dataset.day=day;section.open=same&&old.has(day)?old.get(day):index===0;

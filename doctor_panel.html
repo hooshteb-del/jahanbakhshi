@@ -17,7 +17,33 @@
   <script defer src="./static/js/shared.js?v=20261122-2"></script>
 
 
-  <script defer src="./static/js/doctor.js?v=clinical-summary-1"></script>
+  <script defer src="./static/js/doctor.js?v=clinical-summary-2"></script>
+  <style>
+    .structured-ai-details { margin-block: 0.75rem; }
+    .structured-ai-details > summary {
+      display: flex;
+      align-items: center;
+      gap: 0.6em;
+      cursor: pointer;
+      font-weight: bold;
+      list-style: none;
+    }
+    .structured-ai-details > summary::-webkit-details-marker { display: none; }
+    .structured-ai-details > summary::before {
+      content: "";
+      display: inline-block;
+      width: 0.55em;
+      height: 0.55em;
+      border-left: 2px solid currentColor;
+      border-bottom: 2px solid currentColor;
+      transform: rotate(45deg);
+      flex: 0 0 auto;
+    }
+    .structured-ai-details[open] > summary::before { transform: rotate(-45deg); }
+    .structured-ai-details > summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+    .structured-ai-details:not([open]) > .structured-ai-body { display: none; }
+    .structured-ai-body { margin-block-start: 0.5rem; }
+  </style>
 </head><body>
 <header><h1>هوش‌طب · پنل پزشک</h1><button class="secondary" onclick="logout()">خروج</button></header>
 <div id="status" class="status" role="status" aria-live="polite"></div>

@@ -8,7 +8,8 @@
 
 
 
-let patient='',session=null,visit=null,draftRequest=uid(),confirmData=null;
+let patient='',session=null,visit=null,draftRequest=uid();
+window.doctorVisitConfirmData = null;
 const fields=['Diagnosis','VisitResult','MedicalRecommendations','FollowUpDate','DoctorNotes'];
 const fieldLabels={Diagnosis:'تشخیص',VisitResult:'نتیجه ویزیت',MedicalRecommendations:'توصیه‌ها',FollowUpDate:'تاریخ پیگیری',DoctorNotes:'یادداشت'};
 const medLabels = {
@@ -161,7 +162,7 @@ function startVisit(s, v) {
 
   session = s;
   visit = v || null;
-  confirmData = null;
+  window.doctorVisitConfirmData = null;
   draftRequest = uid();
 
   byId('selection').textContent =
@@ -224,51 +225,7 @@ function startVisit(s, v) {
   });
 }
 
-function startVisit(s, v) {
-  if (session && !confirm('فرم فعلی کنار گذاشته شود؟')) {
-    return;
-  }
-
-  session = s;
-  visit = v;
-  confirmData = null;
-  draftRequest = uid();
-
-  byId('selection').textContent =
-    (s.PatientName || s.PatientNationalID) +
-    ' · ' + date(s.CreatedAt) +
-    (v ? ' · ویرایش پیش‌نویس' : ' · ویزیت جدید');
-
-  byId('visitForm').hidden = false;
-
-  fields.forEach(function (field) {
-    let value = v ? v[field] || '' : '';
-
-    if (field === 'FollowUpDate' && value) {
-      value = doctorDayKey(value) || value;
-    }
-
-    byId(field).value = value;
-  });
-
-  byId('medications').replaceChildren();
-
-  if (v) {
-    try {
-      medicationList(v.PrescribedMedications)
-        .forEach(addMedication);
-    } catch (error) {
-      byId('status').textContent = error.message;
-    }
-  }
-
-  // تقویم پس از نمایان‌شدن فرم راه‌اندازی شود.
-  requestAnimationFrame(function () {
-    initializeFollowUpPicker();
-  });
-}
-
-function cancelEdit(){session=null;visit=null;confirmData=null;draftRequest=uid();byId('visitForm').hidden=true;byId('selection').textContent='از تاریخچه، جلسه مورد نظر را انتخاب کنید.';}
+function cancelEdit(){session=null;visit=null;window.doctorVisitConfirmData=null;draftRequest=uid();byId('visitForm').hidden=true;byId('selection').textContent='از تاریخچه، جلسه مورد نظر را انتخاب کنید.';}
 
 function addMedication(values = {}) {
   if (byId('medications').children.length >= 20) {
@@ -366,7 +323,7 @@ function preview() {
   if (busy) return;
 
   try {
-    confirmData = null;
+    window.doctorVisitConfirmData = null;
 
     const data = collect();
 
@@ -378,7 +335,7 @@ function preview() {
       return;
     }
 
-    confirmData = data;
+    window.doctorVisitConfirmData = data;
     byId('status').textContent = '';
     byId('preview').replaceChildren();
 
@@ -387,12 +344,12 @@ function preview() {
         el(
           'p',
           fieldLabels[field] + ': ' +
-            (confirmData[field] || '—')
+            (window.doctorVisitConfirmData[field] || '—')
         )
       );
     });
 
-    confirmData.medications.forEach(function (medicine) {
+    window.doctorVisitConfirmData.medications.forEach(function (medicine) {
       const text = Object.entries(medicine)
         .filter(function ([key, value]) {
           return value;
@@ -437,21 +394,21 @@ function finalize() {
     errorBox.textContent = '';
 
     try {
-      if (!confirmData) {
+      if (!window.doctorVisitConfirmData) {
         throw new Error(
           'پنجره را ببندید و دوباره «بررسی و ثبت نهایی» را بزنید.'
         );
       }
 
-      if (!String(confirmData.VisitResult || '').trim()) {
+      if (!String(window.doctorVisitConfirmData.VisitResult || '').trim()) {
         throw new Error('شرح نتیجه ویزیت را تکمیل کنید.');
       }
 
       console.info('مرحله ۱: ذخیره اطلاعات ویزیت');
-      const savedVisit = await persist(confirmData);
+      const savedVisit = await persist(window.doctorVisitConfirmData);
 
-      confirmData.uid = savedVisit.UID;
-      confirmData.expectedUpdatedAt = savedVisit.UpdatedAt;
+      window.doctorVisitConfirmData.uid = savedVisit.UID;
+      window.doctorVisitConfirmData.expectedUpdatedAt = savedVisit.UpdatedAt;
       
       console.info('مرحله ۲: نهایی‌کردن ویزیت');
       await rpc('finalizeDoctorVisit', {

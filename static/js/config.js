@@ -1,5 +1,4 @@
-// Public frontend config; never put credentials or API keys here.
 window.APP_CONFIG = Object.freeze({
-  //API_BASE_URL: "https://85.198.28.22:9858"
-  API_BASE_URL: "https://app.hooshteb.ir"
+  API_BASE_URL: "http://192.168.20.80:9858",
+  DEFAULT_DOCTOR_ID: "110"
 });

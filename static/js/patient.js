@@ -228,7 +228,7 @@
 
 
     // Host voice.html at this exact HTTPS address, without an iframe.
-    const VOICE_URL = 'https://hooshteb.ir/voice.html';
+    const VOICE_URL = new URL('./voice.html', document.baseURI).href;
     const VOICE_ORIGIN = new URL(VOICE_URL).origin;
     let voiceWindow = null;
     let voiceNonce = '';
@@ -289,7 +289,7 @@
       if (busy || !token || !currentState || !currentState.canSubmit ||
           byId('message').readOnly || byId('app').hidden) return;
       if (voiceWindow && !voiceWindow.closed) { voiceWindow.focus(); return; }
-      voiceNonce = crypto.randomUUID();
+      voiceNonce = uid();
       voiceLoginToken = token;
       voiceAccepted = false;
       voiceWindow = window.open(VOICE_URL + '#request=' + encodeURIComponent(voiceNonce), '_blank');

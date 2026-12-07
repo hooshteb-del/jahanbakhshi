@@ -5,7 +5,8 @@ const profileFields = [
 
 async function loadDoctorProfile() {
   const apiBase = window.APP_CONFIG?.API_BASE_URL;
-  const doctorId = new URLSearchParams(location.search).get('DoctorID');
+  const doctorId = new URLSearchParams(location.search).get('DoctorID') ||
+    window.APP_CONFIG?.DEFAULT_DOCTOR_ID;
   if (!apiBase || !doctorId) {
     document.querySelector('main').textContent = 'شناسه پزشک یا آدرس API تنظیم نشده است.';
     return;

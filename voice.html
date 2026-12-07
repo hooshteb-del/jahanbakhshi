@@ -26,7 +26,11 @@ let hostOrigin = '', transferred = false, sending = false;
 const Engine = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recognition = null, stopping = false, stopTimer, ackTimer;
 function allowedOrigin(origin) {
-  return origin === 'https://script.google.com' || origin === 'https://script.googleusercontent.com' ||
+  return origin === 'http://192.168.20.80:9857/' ||
+    origin === 'https://hooshteb-del.github.io' ||
+    origin === 'https://hooshteb.ir' ||
+    origin === 'https://script.google.com' ||
+    origin === 'https://script.googleusercontent.com' ||
     /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(origin);
 }
 function update() {

@@ -2,7 +2,21 @@
 'use strict';
 let token='',busy=false;
 const byId = id => document.getElementById(id);
-const uid=()=>crypto.randomUUID();
+function uid(){
+  const cryptoApi = globalThis.crypto;
+  if (typeof cryptoApi?.randomUUID === 'function') return cryptoApi.randomUUID();
+  const bytes = new Uint8Array(16);
+  if (typeof cryptoApi?.getRandomValues === 'function') {
+    cryptoApi.getRandomValues(bytes);
+  } else {
+    // These UUIDs are request identifiers, not authentication secrets.
+    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+}
 const date=v=>/^1[34]\d{2}\/\d{2}\/\d{2}$/.test(v)?v:v?new Intl.DateTimeFormat('fa-IR',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Tehran'}).format(new Date(v)):'—';
 const labels={OPEN:'در حال تکمیل',SUBMITTED:'ارسال‌شده برای پزشک',COMPLETED:'ویزیت‌شده',CANCELLED:'لغوشده',DRAFT:'پیش‌نویس',FINAL:'نهایی'};
 const summaryLabels={chiefComplaint:'علت مراجعه',currentSymptoms:'علائم فعلی',onsetAndCourse:'شروع و روند',severity:'شدت',associatedAndNegativeSymptoms:'علائم همراه و منفی',medicalHistory:'سوابق',currentMedications:'داروهای مصرفی',allergies:'حساسیت‌ها',otherInformation:'اطلاعات دیگر',unknowns:'موارد نامشخص'};

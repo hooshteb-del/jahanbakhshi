@@ -17,7 +17,7 @@
   <script defer src="./static/js/shared.js?v=20261122-2"></script>
 
 
-  <script defer src="./static/js/doctor.js"></script>
+  <script defer src="./static/js/doctor.js?v=visit-days-1"></script>
 </head><body>
 <header><h1>هوش‌طب · پنل پزشک</h1><button class="secondary" onclick="logout()">خروج</button></header>
 <div id="status" class="status" role="status" aria-live="polite"></div>
@@ -43,7 +43,14 @@
   <button onclick="loginDoctor()">ورود</button>
 </section>
 
-<div class="workspace" id="app" hidden><aside class="card patients"><h2>بیماران</h2><label>نام یا کد ملی<input id="query" maxlength="120" placeholder="جست‌وجوی بیمار"></label><button onclick="work(search)">جست‌وجو / بازخوانی</button><div id="patients"></div></aside><section class="timeline"><h2 id="patientTitle">بیمار را انتخاب کنید</h2><div id="timeline"></div></section>
+<div class="workspace" id="app" hidden><aside class="card patients"><h2>ویزیت‌های پزشک</h2>
+<label for="visitDay">تاریخ ویزیت (شمسی)</label>
+<select id="visitDay"></select>
+<nav aria-label="جابه‌جایی بین روزهای ویزیت">
+  <button type="button" class="secondary" id="olderDay">روز قبلی</button>
+  <button type="button" class="secondary" id="todayDay">امروز</button>
+  <button type="button" class="secondary" id="newerDay">روز بعدی</button>
+</nav><label>نام یا کد ملی<input id="query" maxlength="120" placeholder="جست‌وجوی بیمار"></label><button onclick="work(search)">جست‌وجو / بازخوانی</button><div id="patients"></div></aside><section class="timeline"><h2 id="patientTitle">بیمار را انتخاب کنید</h2><div id="timeline"></div></section>
 <section class="card editor"><h2>نتیجه ویزیت</h2><p id="selection" class="notice">از تاریخچه، جلسه مورد نظر را انتخاب کنید.</p>
 
 <form id="visitForm" hidden onsubmit="event.preventDefault()"><label>تشخیص پزشک<textarea id="Diagnosis" maxlength="6000"></textarea></label><label>شرح نتیجه ویزیت<textarea id="VisitResult" maxlength="6000"></textarea></label><h3>داروها</h3><div id="medications"></div><button type="button" class="secondary" onclick="addMedication()">افزودن دارو</button><label>توصیه‌های پزشکی<textarea id="MedicalRecommendations" maxlength="6000"></textarea></label>

@@ -173,13 +173,30 @@ async function loadPatient(){
     g.histories.forEach(({s,m})=>{
       const card=el('section',undefined,'card'),heading=el('div',undefined,'ai-header');
       heading.append(el('h3','شرح حال بیمار'),el('span',date(m.CreatedAt||s.CreatedAt)+' · '+(labels[s.SessionStatus]||s.SessionStatus||''),'muted'));card.append(heading);
-      card.append(el('div',m.MessageText||'','patient-history-text'));
-      const aiHeading=el('div',undefined,'ai-actions');aiHeading.append(el('h3','تحلیل AI'));
+      const clinical = typeof m.AIClinicalSummary === 'string'
+        ? m.AIClinicalSummary.trim() : '';
+      if (clinical) {
+        const clinicalBox = el('section', undefined, 'notice');
+        clinicalBox.append(el('h3', 'خلاصه بالینی هوش مصنوعی'));
+        const paragraph = el('p');
+        paragraph.textContent = clinical;
+        paragraph.style.whiteSpace = 'pre-wrap';
+        paragraph.style.overflowWrap = 'anywhere';
+        clinicalBox.append(paragraph);
+        clinicalBox.append(el('p', 'تولیدشده توسط هوش مصنوعی؛ نیازمند بررسی پزشک.', 'muted'));
+        card.append(clinicalBox);
+      }
+      const aiHeading=el('div',undefined,'ai-actions');aiHeading.append(el('h3','خلاصه ساختاریافته AI'));
       const summary=String(m.AISummary||'').trim();
       if (!summary || isTemporaryAISummary(summary)) {const button=el('button','دریافت تحلیل AI');button.type='button';button.onclick=()=>requestDoctorAI(s.SessionID);aiHeading.append(button);}
       card.append(aiHeading);
       if(summary)card.append(summaryNode(summary));
       else {const statuses={IDLE:'تحلیل هنوز دریافت نشده است.',PENDING:'تحلیل در انتظار اجراست.',PROCESSING:'پردازش آغاز شده است؛ امکان درخواست مجدد وجود دارد.',ERROR:'پردازش قبلی ناموفق بوده است.'};card.append(el('p',statuses[m.AIStatus]||'تحلیل هنوز دریافت نشده است.','muted'));}
+      if (!clinical && summary && !isTemporaryAISummary(summary)) {
+        card.append(el('p', 'خلاصه بالینی یک‌پاراگرافی برای این شرح حال ذخیره نشده است.', 'muted'));
+      }
+      card.append(el('h3', 'متن کامل شرح حال بیمار'));
+      card.append(el('div',m.MessageText||'','patient-history-text'));
       content.append(card);
     });
     g.visits.forEach(({s,v})=>{
@@ -565,13 +582,17 @@ function requestDoctorAI(sessionId) {
   work(async function () {
     const result = await rpc('requestPatientAI',{sessionId:sessionId});
 
-    if (!result.success) {
+    // rpc returns the data payload, not the outer API envelope.
+    if (!result || !['READY', 'PROCESSING', 'PENDING'].includes(result.status)) {
       throw new Error(
-        result.message || 'دریافت تحلیل AI ناموفق بود.'
+        (result && result.message) || 'دریافت تحلیل AI ناموفق بود.'
       );
     }
 
     await loadPatient();
+    if (result.status !== 'READY') {
+      byId('status').textContent = 'تحلیل در حال پردازش است؛ کمی بعد پرونده را بازخوانی کنید.';
+    }
   });
 }
 
